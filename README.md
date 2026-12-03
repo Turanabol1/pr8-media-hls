@@ -24,7 +24,6 @@ hls/                      playlist.m3u8, segment_000..002.ts
 static/index.html         плеєр hls.js + журнал завантаження сегментів
 demo/                     некоректні payload для перевірки DLQ
 screenshots/              скриншоти реального запуску
-report/                   звіт (HTML + PDF)
 ```
 
 ## Запуск
@@ -85,11 +84,6 @@ curl -I http://localhost:8080/hls/segment_000.ts
 2. **Worker** встановлює `Qos(3)`, запускає 3 горутини й читає спільний канал доставки. Валідне завдання обробляється ~1 с та підтверджується `Ack(false)`.
 3. Пошкоджений JSON або `resolution`, відмінна від `1080p/720p/480p`, відхиляється через `Nack(false,false)`; RabbitMQ маршрутизує його через `tasks_dlx` у `video_tasks_dlq`.
 4. **HTTP-сервер** віддає `hls/` із явними MIME-типами, CORS і політикою кешування, а `static/index.html` відтворює потік через `hls.js`.
-
-## Звіт
-
-- [`report/Практична_робота_8_Дурицький.pdf`](report/Практична_робота_8_Дурицький.pdf)
-- [`report/report.html`](report/report.html)
 
 ## Примітки
 
