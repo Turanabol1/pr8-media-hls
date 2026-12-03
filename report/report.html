@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Практична робота №8 — Асинхронні черги та HLS</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 20mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11.2pt; line-height: 1.55; color: #1a2433; margin: 0; }
+  h1, h2, h3 { color: #0b2b4c; line-height: 1.25; }
+  h1 { font-size: 22pt; margin: 0 0 6px; }
+  h2 { font-size: 15pt; margin: 26px 0 10px; border-bottom: 2px solid #e2a23b; padding-bottom: 5px; }
+  h3 { font-size: 12.2pt; margin: 18px 0 6px; }
+  p { margin: 0 0 9px; text-align: justify; }
+  ul, ol { margin: 6px 0 10px 22px; padding: 0; }
+  li { margin-bottom: 4px; }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; }
+  code { background: #eef2f7; color: #0b3b66; padding: 1px 4px; border-radius: 3px; font-size: 9.8pt; }
+  pre { background: #0f172a; color: #d8e2ee; padding: 10px 12px; border-radius: 7px; font-size: 8.6pt; line-height: 1.5; overflow: hidden; white-space: pre-wrap; margin: 8px 0 12px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 10pt; }
+  th, td { border: 1px solid #b9c6d6; padding: 6px 8px; vertical-align: top; }
+  th { background: #e8eef6; text-align: left; }
+  .cover { min-height: 247mm; display: flex; flex-direction: column; justify-content: space-between; text-align: center; page-break-after: always; }
+  .cover .top { margin-top: 38mm; }
+  .cover .uni { font-size: 12.5pt; font-weight: 600; color: #0b2b4c; }
+  .cover .sub { font-size: 10.5pt; color: #4b5b70; margin-top: 4px; }
+  .cover .theme { margin: 34mm 0 26mm; }
+  .cover .theme h1 { font-size: 25pt; }
+  .cover .theme p { font-size: 13pt; color: #33445c; text-align: center; margin-top: 10px; }
+  .cover .who { font-size: 12pt; line-height: 1.9; }
+  .cover .year { font-size: 11pt; color: #4b5b70; margin-bottom: 10mm; }
+  figure { margin: 12px 0 16px; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #c6d0dc; border-radius: 5px; }
+  figcaption { font-size: 9.4pt; color: #536172; text-align: center; margin-top: 6px; }
+  .note { background: #fdf6e7; border-left: 4px solid #e2a23b; padding: 8px 12px; margin: 10px 0; font-size: 10.3pt; }
+  .ok { color: #0f7a3d; font-weight: 600; }
+  .toc { columns: 2; font-size: 10.5pt; }
+  .toc div { break-inside: avoid; padding: 3px 0; }
+  .pb { page-break-before: always; }
+  .small { font-size: 9.6pt; color: #536172; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="top">
+    <div class="uni">МІНІСТЕРСТВО ОСВІТИ І НАУКИ УКРАЇНИ</div>
+    <div class="sub">Заклад вищої освіти · кафедра інформаційних технологій</div>
+    <div class="sub">Група ЕК-41</div>
+  </div>
+  <div class="theme">
+    <div class="sub">ЗВІТ З ПРАКТИЧНОЇ РОБОТИ № 8</div>
+    <h1>Асинхронна обробка черг та роздача потокового медіа HLS</h1>
+    <p>RabbitMQ · Go · AMQP 0-9-1 · Worker Pool · Dead Letter Exchange · HTTP Live Streaming</p>
+  </div>
+  <div class="who">
+    <div><b>Виконав:</b> студент групи ЕК-41 Дурицький</div>
+    <div><b>Варіант:</b> 6 — будівельні матеріали</div>
+    <div><b>Перевірив:</b> викладач</div>
+  </div>
+  <div class="year">2026</div>
+</section>
+
+<h2>Зміст</h2>
+<div class="toc">
+  <div>1. Мета та постановка задачі</div>
+  <div>2. Архітектура рішення</div>
+  <div>3. Реалізація рівня 1</div>
+  <div>4. Реалізація рівня 2</div>
+  <div>5. Реалізація рівня 3</div>
+  <div>6. Результати запуску та скриншоти</div>
+  <div>7. Аналіз надійності та безпеки</div>
+  <div>8. Відповіді на контрольні питання</div>
+  <div>9. Висновки</div>
+  <div>10. Інструкція запуску</div>
+</div>
+
+<h2>1. Мета та постановка задачі</h2>
+<p>Мета роботи — опанувати побудову асинхронних клієнт-серверних архітектур на базі брокера повідомлень RabbitMQ (AMQP 0-9-1), реалізувати відмовостійкий конвеєр обробки відеозавдань мовою Go та організувати роздачу адаптивного відеопотоку за протоколом HTTP Live Streaming (HLS).</p>
+<p>Відповідно до варіанта 6 предметна область — <b>будівельні матеріали</b>. У демонстраційних завданнях використано файли <code>cement_bags.mp4</code>, <code>bricks_red.mp4</code>, <code>drywall_sheets.mp4</code>, <code>ceramic_tiles.mp4</code>, <code>paint_white.mp4</code>, <code>timber_beams.mp4</code>, а також тестовий ролик каталогу будматеріалів, підготовлений у форматі HLS.</p>
+<p>Користувацький запит не виконує транскодування синхронно: Producer лише публікує завдання в чергу й одразу завершується, а Worker обробляє його у фоні. Це розриває зв'язок між часом відповіді API та тривалою ресурсомісткою операцією.</p>
+
+<h2>2. Архітектура рішення</h2>
+<p>Проєкт <code>media-pipeline</code> складається з трьох незалежних виконуваних сервісів та спільного пакета декларації топології:</p>
+<pre>cmd/producer  ──publish──▶  RabbitMQ: video_tasks  ──consume──▶  cmd/worker (3 goroutines, QoS=3)
+                                   │ invalid JSON / unsupported resolution
+                                   ▼ Nack(requeue=false)
+                             tasks_dlx (direct) ──dead_letter──▶ video_tasks_dlq
+
+cmd/server :8080  ──▶  /hls/*.m3u8, *.ts  (MIME + CORS + Cache-Control)
+                   ──▶  /static/index.html (hls.js плеєр)</pre>
+<p>Ключові рішення архітектури:</p>
+<ul>
+  <li>основна черга <code>video_tasks</code> оголошена <b>durable</b>, повідомлення публікуються з <code>amqp.Persistent</code>;</li>
+  <li>ручне підтвердження <code>autoAck=false</code> забезпечує семантику <i>at-least-once</i>;</li>
+  <li><code>Qos(3, 0, false)</code> обмежує кількість непідтверджених доставок на канал;</li>
+  <li>пул із трьох горутин споживає спільний канал <code>&lt;-msgs</code>;</li>
+  <li>некоректні повідомлення не втрачаються, а маршрутизуються через DLX у <code>video_tasks_dlq</code>.</li>
+</ul>
+
+<h3>Структура проєкту</h3>
+<pre>media-pipeline/
+├── cmd/producer/main.go      # публікація завдань
+├── cmd/worker/main.go        # пул воркерів, ACK/NACK, graceful shutdown
+├── cmd/server/main.go        # HTTP-сервер HLS + static
+├── internal/queue/queue.go   # підключення, DLX/DLQ, декларація черг
+├── model/task.go             # VideoTask, перевірка resolution
+├── hls/                      # playlist.m3u8 + segment_000..002.ts
+├── static/index.html         # плеєр hls.js
+├── demo/                     # некоректні payload для DLQ
+├── docker-compose.yml
+└── README.md</pre>
+
+<h2>3. Реалізація рівня 1</h2>
+<h3>3.1. Брокер RabbitMQ</h3>
+<p>RabbitMQ 3-management розгорнуто через Docker Compose. Відкрито AMQP-порт 5672 і вебпанель 15672; додано healthcheck, щоб контейнер вважався готовим лише після відповіді <code>rabbitmq-diagnostics ping</code>.</p>
+<h3>3.2. Модель завдання</h3>
+<pre>type VideoTask struct {
+    ID         string    `json:"id"`          // UUID
+    Filename   string    `json:"filename"`    // вхідний файл
+    Resolution string    `json:"resolution"`  // 1080p / 720p / 480p
+    CreatedAt  time.Time `json:"created_at"`
+}</pre>
+<p>Пакет <code>model</code> також містить білу список підтримуваних роздільних здатностей і функцію <code>IsSupportedResolution</code>, яку використовує воркер під час валідації.</p>
+<h3>3.3. Producer</h3>
+<p>Сервіс підключається до RabbitMQ з повторними спробами (до 10 разів по 2 с), оголошує топологію та публікує JSON у <code>video_tasks</code> через <code>PublishWithContext</code> із <code>DeliveryMode: amqp.Persistent</code>. Прапорці <code>-count</code>, <code>-raw</code>, <code>-raw-file</code> дозволяють згенерувати як коректні, так і навмисно пошкоджені повідомлення.</p>
+<h3>3.4. Базовий Worker</h3>
+<p>Воркер оголошує ту саму чергу, відкриває <code>ch.Consume(..., autoAck=false, ...)</code>, десеріалізує JSON, логує початок і завершення обробки та надсилає <code>msg.Ack(false)</code>. Для імітації транскодування використано <code>time.Sleep(1 * time.Second)</code>.</p>
+
+<h2>4. Реалізація рівня 2</h2>
+<h3>4.1. Конкурентний пул і QoS</h3>
+<p>Після підключення встановлюється <code>ch.Qos(3, 0, false)</code>, після чого запускаються три горутини. Кожна незалежно читає зі спільного каналу доставки; завдяки мьютексу всередині <code>amqp091-go</code> паралельні <code>Ack</code>/<code>Nack</code> на одному каналі є безпечними.</p>
+<pre>for id := 1; id &lt;= workers; id++ {
+    wg.Add(1)
+    go func(id int) {
+        defer wg.Done()
+        for msg := range deliveries { handle(ch, id, msg) }
+    }(id)
+}</pre>
+<h3>4.2. Graceful Shutdown</h3>
+<p>Сигнали <code>os.Interrupt</code> і <code>syscall.SIGTERM</code> перехоплюються через <code>signal.NotifyContext</code>. Після сигналу викликається <code>ch.Cancel</code>, канал доставки закривається, активні горутини доганяють поточне завдання, а <code>sync.WaitGroup</code> гарантує, що процес завершиться лише після їхнього виходу.</p>
+<h3>4.3. HLS-контент і HTTP-сервер</h3>
+<p>Тестовий ролик тривалістю 12 с розбито на маніфест і три сегменти по 4 с за допомогою FFmpeg у контейнері <code>jrottenberg/ffmpeg</code>. Ключові кадри зафіксовано кожні 120 кадрів, тому межі сегментів рівні:</p>
+<pre>ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 ... -t 12 \
+  -g 120 -keyint_min 120 -sc_threshold 0 \
+  -hls_time 4 -hls_list_size 0 \
+  -hls_segment_filename "hls/segment_%03d.ts" hls/playlist.m3u8</pre>
+<p>Сервер на <code>:8080</code> віддає <code>/hls/</code> через <code>http.FileServer</code> із власною мідлваркою, яка за розширенням встановлює <code>application/vnd.apple.mpegurl</code> + <code>no-cache</code> для <code>.m3u8</code> та <code>video/MP2T</code> + <code>max-age=3600</code> для <code>.ts</code>. Для всіх медіавідповідей додається <code>Access-Control-Allow-Origin: *</code>. Кожен запит логується разом зі статусом, MIME-типом, розміром і тривалістю.</p>
+
+<h2>5. Реалізація рівня 3</h2>
+<h3>5.1. Dead Letter Exchange</h3>
+<p>Оголошено <code>tasks_dlx</code> типу <code>direct</code>, чергу <code>video_tasks_dlq</code> та binding із ключем <code>dead_letter</code>. Основна черга отримала аргументи <code>x-dead-letter-exchange</code> і <code>x-dead-letter-routing-key</code>. Воркер виконує <code>msg.Nack(false, false)</code> у двох випадках: помилка <code>json.Unmarshal</code> або непідтримувана роздільна здатність. Після NACK брокер сам публікує повідомлення в DLX, тому воно не втрачається і доступне для ручного розбору.</p>
+<h3>5.2. Демонстраційна сторінка</h3>
+<p>Сторінка <code>static/index.html</code> використовує <code>hls.js 1.5.17</code> з CDN і має fallback на нативний HLS Safari. Вона показує стан плеєра та журнал подій: <code>MANIFEST_PARSED</code>, <code>LEVEL_LOADED</code>, <code>FRAG_LOADED</code> для кожного сегмента. Це дає змогу переконатися в послідовному довантаженні <code>segment_000.ts → segment_001.ts → segment_002.ts</code> без відкриття DevTools.</p>
+
+<h2 class="pb">6. Результати запуску та скриншоти</h2>
+<p>Нижче наведено реальні результати запуску на локальній машині: RabbitMQ у Docker, Worker, Producer і HTTP-сервер. Усі скриншоти зроблено під час виконання, без редагування вмісту.</p>
+
+<figure>
+  <img src="../screenshots/01-rabbitmq-backlog.png" alt="Черга до запуску воркера">
+  <figcaption>Рис. 1. Вебпанель RabbitMQ: 9 завдань у черзі <code>video_tasks</code> до запуску воркера; черга має ознаки <b>D</b>, <b>DLX</b>, <b>DLK</b>.</figcaption>
+</figure>
+
+<p>Після запуску воркера всі коректні завдання було підтверджено ACK, а два некоректні — переміщено до DLQ. Черга <code>video_tasks</code> спорожніла, <code>video_tasks_dlq</code> містить 2 повідомлення.</p>
+
+<figure>
+  <img src="../screenshots/02-rabbitmq-dlq.png" alt="DLQ після обробки">
+  <figcaption>Рис. 2. Після обробки: <code>video_tasks</code> — 0 повідомлень, <code>video_tasks_dlq</code> — 2 повідомлення (пошкоджений JSON і resolution <code>4k</code>).</figcaption>
+</figure>
+
+<figure>
+  <img src="../screenshots/03-hls-player.png" alt="Відтворення HLS">
+  <figcaption>Рис. 3. Відтворення HLS-потоку на <code>http://localhost:8080/</code>: маніфест розібрано, три сегменти завантажено зі статусом 200 OK, помилок у консолі немає.</figcaption>
+</figure>
+
+<figure>
+  <img src="../screenshots/04-console-logs.png" alt="Логи сервісів">
+  <figcaption>Рис. 4. Логи Producer, Worker і HTTP-сервера, а також перевірка заголовків через <code>curl -I</code>.</figcaption>
+</figure>
+
+<h3>6.1. Ключові фрагменти логів</h3>
+<pre>[WORKER] Starting Worker Pool with 3 concurrent goroutines (QoS Prefetch=3)...
+[WORKER-1] Received task ID=70367633... Filename="bricks_red.mp4" Res="720p"
+[WORKER-2] [ERROR] Unmarshaling failed: unexpected end of JSON input -> Sending NACK (requeue=false) to DLX
+[WORKER-3] [ERROR] Unsupported resolution "4k" for ID=4k-task -> Sending NACK (requeue=false) to DLX
+[WORKER-1] [DONE] Task ID=70367633... processed in 1.001s -> Sending ACK</pre>
+<pre>[HTTP] GET /hls/playlist.m3u8 200 OK Content-Type: application/vnd.apple.mpegurl
+[HTTP] GET /hls/segment_000.ts 200 OK Content-Type: video/MP2T [Bytes: 1439704]
+[HTTP] GET /hls/segment_001.ts 200 OK Content-Type: video/MP2T [Bytes: 1457000]
+[HTTP] GET /hls/segment_002.ts 200 OK Content-Type: video/MP2T [Bytes: 1418084]</pre>
+<div class="note"><b>Перевірка заголовків.</b> <code>curl -I</code> підтвердив для маніфесту <code>Content-Type: application/vnd.apple.mpegurl</code>, <code>Cache-Control: no-cache</code>, <code>Access-Control-Allow-Origin: *</code>; для сегмента — <code>video/MP2T</code> і <code>Cache-Control: max-age=3600</code>. Обидві відповіді — <span class="ok">HTTP/1.1 200 OK</span>.</div>
+
+<h2>7. Аналіз надійності та безпеки</h2>
+<ul>
+  <li><b>At-least-once:</b> підтвердження надсилається лише після успішної обробки; аварійне завершення воркера до ACK повертає повідомлення в чергу.</li>
+  <li><b>Обмеження навантаження:</b> prefetch=3 не дає одному воркеру «забрати» всю чергу та захищає пам'ять від сплеску непідтверджених повідомлень.</li>
+  <li><b>Ізоляція отруйних повідомлень:</b> DLX не дозволяє «poison message» нескінченно повертатися в основну чергу; <code>requeue=false</code> унеможливлює цикл повторних доставок.</li>
+  <li><b>Коректне завершення:</b> graceful shutdown із WaitGroup не обриває активне транскодування та не залишає «завислих» unacked-повідомлень.</li>
+  <li><b>HTTP-гігієна:</b> явні MIME-типи усувають залежність від системного <code>mime.types</code>; CORS відкриває потік для сторонніх плеєрів; <code>no-cache</code> для плейлиста гарантує актуальність живого індексу, а <code>max-age=3600</code> для незмінних сегментів зменшує навантаження.</li>
+  <li><b>Секрети:</b> для навчального запуску використано стандартні guest/guest; у production їх слід винести в змінні середовища / Docker secrets і вимкнути guest-доступ.</li>
+</ul>
+
+<h2>8. Відповіді на контрольні питання</h2>
+<p><b>1. Брокер vs прямий RPC/HTTP.</b> Прямий виклик створює часову та відмовну залежність: клієнт чекає на відповідь і падає разом із сервісом. Брокер розриває цей зв'язок: Producer лише публікує подію, повідомлення буферизується, а Consumer обробляє його у власному темпі; з'являється можливість retry, DLQ та горизонтального масштабування.</p>
+<p><b>2. Типи Exchange.</b> <i>Direct</i> — точний збіг routing key; <i>fanout</i> — копія в усі прив'язані черги; <i>topic</i> — шаблони <code>*</code> і <code>#</code>; <i>headers</i> — маршрутизація за заголовками замість ключа. У роботі використано direct для DLX.</p>
+<p><b>3. Аварійне завершення без ACK.</b> При <code>autoAck=false</code> повідомлення залишається unacknowledged; після розриву з'єднання брокер повертає його в чергу (redeliver). Обробка відбудеться повторно — це і є семантика at-least-once.</p>
+<p><b>4. prefetch count.</b> Це максимальна кількість непідтверджених повідомлень на споживача. Занадто велике значення перевантажує пам'ять і нерівномірно розподіляє роботу; занадто мале (1) зменшує пропускну здатність через простої. Значення 3 відповідає кількості горутин у пулі.</p>
+<p><b>5. DLX.</b> Це звичайний exchange, куди брокер перенаправляє повідомлення, якщо вони відхилені через <code>Nack(requeue=false)</code>, прострочені (TTL) або перевищили ліміт черги. DLQ зберігає їх для діагностики та повторної обробки, запобігаючи втраті даних.</p>
+<p><b>6. Компоненти HLS.</b> Медіасегменти (MPEG-TS <code>.ts</code> або fMP4 <code>.m4s</code>), плейлист <code>.m3u8</code> із метаданими та URI сегментів, а для адаптивності — master-плейлист із варіантами якості. Маніфест виконує роль індексу: плеєр послідовно завантажує вказані сегменти.</p>
+<p><b>7. Кешування.</b> Сегменти незмінні після генерації, тому їх можна кешувати надовго. Плейлист у live-режимі постійно оновлюється (нові сегменти, зсув вікна), тож його кешування призвело б до відтворення застарілого потоку або зупинки.</p>
+<p><b>8. Worker Pool vs goroutine per task.</b> Пул обмежує паралелізм і споживання пам'яті, уникає неконтрольованого створення тисяч горутин, спрощує backpressure через QoS і дозволяє коректно завершити роботу через WaitGroup. Горутина на кожне завдання масштабується необмежено й виснажує ресурси.</p>
+
+<h2>9. Висновки</h2>
+<p>У результаті виконання роботи реалізовано повний конвеєр: RabbitMQ у Docker, Producer із persistent-публікацією, конкурентний Worker із QoS=3, ручними ACK/NACK, DLX/DLQ та graceful shutdown, а також HTTP-сервер HLS із коректними MIME/CORS/Cache-Control і демонстраційним плеєром. Експериментально підтверджено: 9 завдань оброблено пулом із трьох горутин, 2 некоректні повідомлення ізольовано в <code>video_tasks_dlq</code>, а всі три HLS-сегменти віддано зі статусом 200 і успішно відтворено в браузері. Мета роботи досягнута.</p>
+
+<h2>10. Інструкція запуску</h2>
+<pre>docker compose up -d
+go run ./cmd/worker
+go run ./cmd/producer -count 6
+go run ./cmd/producer -raw-file demo/malformed.json
+go run ./cmd/producer -raw-file demo/unsupported.json
+go run ./cmd/server
+# браузер: http://localhost:8080/
+# панель:   http://localhost:15672  (guest / guest)</pre>
+<p class="small">Репозиторій містить вихідний код, HLS-контент, скриншоти, README та цей звіт. Для повторної генерації HLS потрібен FFmpeg (локально або через контейнер <code>jrottenberg/ffmpeg</code>).</p>
+
+</body>
+</html>

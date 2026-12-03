@@ -1,0 +1,64 @@
+﻿<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><style>
+body{margin:0;background:#0b1020;font-family:Consolas,'Cascadia Mono',monospace;color:#d7e0ea;padding:26px}
+.term{background:#0f172a;border:1px solid #2b3a55;border-radius:12px;box-shadow:0 18px 50px #0008;overflow:hidden;margin-bottom:22px}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 14px;background:#16213a;border-bottom:1px solid #2b3a55;font-size:12px;color:#93a4bd}
+.dot{width:10px;height:10px;border-radius:50%}.r{background:#ef4444}.y{background:#f59e0b}.g{background:#22c55e}
+pre{margin:0;padding:14px 16px;font-size:12px;line-height:1.65;white-space:pre-wrap;color:#cbd5e1}
+h3{font-size:13px;color:#f59e0b;margin:0 0 8px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+</style></head><body>
+<div class="term"><div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>worker — пул 3 горутин, QoS=3, ACK/NACK + DLX</span></div><pre>2026/12/03 08:19:34 [WORKER] Connected. Queue &quot;video_tasks&quot; and DLQ &quot;video_tasks_dlq&quot; are ready
+2026/12/03 08:19:34 [WORKER] Starting Worker Pool with 3 concurrent goroutines (QoS Prefetch=3)...
+2026/12/03 08:19:34 [WORKER-3] Received task ID=e1c1540a-f3f1-43d8-81cf-3063ed090b96 Filename=&quot;cement_bags.mp4&quot; Res=&quot;1080p&quot;
+2026/12/03 08:19:34 [WORKER-2] Received task ID=f1a8c7d3-3c87-4e02-8905-2a76170e3b98 Filename=&quot;drywall_sheets.mp4&quot; Res=&quot;480p&quot;
+2026/12/03 08:19:34 [WORKER-1] Received task ID=70367633-2255-46ed-9f44-6d9c390f7fa0 Filename=&quot;bricks_red.mp4&quot; Res=&quot;720p&quot;
+2026/12/03 08:19:35 [WORKER-1] [DONE] Task ID=70367633-2255-46ed-9f44-6d9c390f7fa0 processed in 1.001s -&gt; Sending ACK
+2026/12/03 08:19:35 [WORKER-3] [DONE] Task ID=e1c1540a-f3f1-43d8-81cf-3063ed090b96 processed in 1.001s -&gt; Sending ACK
+2026/12/03 08:19:35 [WORKER-2] [DONE] Task ID=f1a8c7d3-3c87-4e02-8905-2a76170e3b98 processed in 1.001s -&gt; Sending ACK
+2026/12/03 08:19:35 [WORKER-1] Received task ID=00888249-f97a-47f2-897e-ec872627b2fb Filename=&quot;ceramic_tiles.mp4&quot; Res=&quot;1080p&quot;
+2026/12/03 08:19:35 [WORKER-2] Received task ID=dc219fe0-a734-47bf-a0fd-11ee03e089e3 Filename=&quot;timber_beams.mp4&quot; Res=&quot;480p&quot;
+2026/12/03 08:19:35 [WORKER-3] Received task ID=785d9f89-75e0-458c-94e7-6a9ccafcda26 Filename=&quot;paint_white.mp4&quot; Res=&quot;720p&quot;
+2026/12/03 08:19:36 [WORKER-2] [DONE] Task ID=dc219fe0-a734-47bf-a0fd-11ee03e089e3 processed in 1.001s -&gt; Sending ACK
+2026/12/03 08:19:36 [WORKER-3] [DONE] Task ID=785d9f89-75e0-458c-94e7-6a9ccafcda26 processed in 1.001s -&gt; Sending ACK
+2026/12/03 08:19:36 [WORKER-1] [DONE] Task ID=00888249-f97a-47f2-897e-ec872627b2fb processed in 1.001s -&gt; Sending ACK
+2026/12/03 08:19:36 [WORKER-2] [ERROR] Unmarshaling failed: unexpected end of JSON input -&gt; Sending NACK (requeue=false) to DLX
+2026/12/03 08:19:36 [WORKER-1] Received task ID=06c0e114-71cf-43df-ab26-ca487cdaf18e Filename=&quot;cement_bags.mp4&quot; Res=&quot;1080p&quot;
+2026/12/03 08:19:36 [WORKER-3] [ERROR] Unsupported resolution &quot;4k&quot; for ID=4k-task -&gt; Sending NACK (requeue=false) to DLX
+2026/12/03 08:19:37 [WORKER-1] [DONE] Task ID=06c0e114-71cf-43df-ab26-ca487cdaf18e processed in 1.001s -&gt; Sending ACK</pre></div>
+<div class="term"><div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>producer — публікація завдань</span></div><pre>2026/12/03 08:18:22 [PRODUCER] Published task ID=e1c1540a Filename=&quot;cement_bags.mp4&quot; Res=&quot;1080p&quot;
+2026/12/03 08:18:22 [PRODUCER] Published task ID=70367633 Filename=&quot;bricks_red.mp4&quot; Res=&quot;720p&quot;
+2026/12/03 08:18:22 [PRODUCER] Published task ID=f1a8c7d3 Filename=&quot;drywall_sheets.mp4&quot; Res=&quot;480p&quot;
+2026/12/03 08:18:22 [PRODUCER] Published task ID=00888249 Filename=&quot;ceramic_tiles.mp4&quot; Res=&quot;1080p&quot;
+2026/12/03 08:18:22 [PRODUCER] Published task ID=785d9f89 Filename=&quot;paint_white.mp4&quot; Res=&quot;720p&quot;
+2026/12/03 08:18:22 [PRODUCER] Published task ID=dc219fe0 Filename=&quot;timber_beams.mp4&quot; Res=&quot;480p&quot;
+2026/12/03 08:18:22 [PRODUCER] Published raw payload (32 bytes) for DLQ demo
+2026/12/03 08:18:22 [PRODUCER] Published raw payload (102 bytes) for DLQ demo</pre></div>
+<div class="term"><div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>server — HLS + MIME/CORS</span></div><pre>2026/12/03 08:19:34 [SERVER] Media streaming server started on http://localhost:8080
+2026/12/03 08:19:34 [SERVER] Player: http://localhost:8080/  Manifest: http://localhost:8080/hls/playlist.m3u8
+2026/12/03 08:19:53 [HTTP] GET / 200 OK Content-Type: text/html; charset=utf-8 [Bytes: 5932, 38ms]
+2026/12/03 08:19:53 [HTTP] GET /hls/playlist.m3u8 200 OK Content-Type: application/vnd.apple.mpegurl [Bytes: 187, 0s]
+2026/12/03 08:19:53 [HTTP] GET /favicon.ico 404 Not Found Content-Type: text/plain; charset=utf-8 [Bytes: 19, 0s]
+2026/12/03 08:19:53 [HTTP] GET /hls/segment_000.ts 200 OK Content-Type: video/MP2T [Bytes: 1439704, 1ms]
+2026/12/03 08:19:53 [HTTP] GET /hls/segment_001.ts 200 OK Content-Type: video/MP2T [Bytes: 1457000, 2ms]
+2026/12/03 08:19:53 [HTTP] GET /hls/segment_002.ts 200 OK Content-Type: video/MP2T [Bytes: 1418084, 1ms]
+2026/12/03 08:20:13 [HTTP] HEAD /hls/playlist.m3u8 200 OK Content-Type: application/vnd.apple.mpegurl [Bytes: 0, 0s]
+2026/12/03 08:20:13 [HTTP] HEAD /hls/segment_000.ts 200 OK Content-Type: video/MP2T [Bytes: 0, 0s]</pre></div>
+<div class="term"><div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>curl -I — перевірка заголовків</span></div><pre>HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Access-Control-Allow-Origin: *
+Cache-Control: no-cache
+Content-Length: 187
+Content-Type: application/vnd.apple.mpegurl
+Last-Modified: Thu, 03 Dec 2026 06:17:08 GMT
+Date: Thu, 03 Dec 2026 06:20:13 GMT
+
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Access-Control-Allow-Origin: *
+Cache-Control: max-age=3600
+Content-Length: 1439704
+Content-Type: video/MP2T
+Last-Modified: Thu, 03 Dec 2026 06:17:08 GMT
+Date: Thu, 03 Dec 2026 06:20:13 GMT
+</pre></div>
+</body></html>
+

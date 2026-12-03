@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Будівельні матеріали — HLS Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#f59e0b; --ok:#22c55e; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:radial-gradient(circle at 12% -10%,#1e3a8a55,transparent 55%),var(--bg); color:var(--text); min-height:100vh; padding:32px 20px; }
+    .wrap { max-width:1180px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); gap:22px; }
+    header { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    h1 { margin:0; font-size:24px; letter-spacing:.2px; }
+    h1 span { color:var(--accent); }
+    .badge { font-size:12px; color:var(--muted); border:1px solid var(--line); padding:6px 12px; border-radius:999px; background:#0b1222; }
+    .card { background:linear-gradient(180deg,#1e293b,#172033); border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:0 18px 50px #0006; }
+    .player { position:relative; background:#000; aspect-ratio:16/9; }
+    video { width:100%; height:100%; display:block; background:#000; }
+    .meta { padding:16px 18px; display:flex; gap:22px; flex-wrap:wrap; font-size:13px; color:var(--muted); border-top:1px solid var(--line); }
+    .meta b { color:var(--text); font-weight:600; }
+    .panel { padding:16px 18px; }
+    .panel h2 { margin:0 0 12px; font-size:14px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); }
+    .status { display:flex; align-items:center; gap:9px; font-size:13px; margin-bottom:14px; }
+    .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+    .dot.live { background:var(--ok); box-shadow:0 0 0 5px #22c55e22; animation:pulse 1.6s infinite; }
+    @keyframes pulse { 50% { box-shadow:0 0 0 8px #22c55e00; } }
+    #log { font-family:Consolas,"Cascadia Mono",monospace; font-size:11.5px; line-height:1.7; color:#cbd5e1; max-height:420px; overflow:auto; background:#0b1222; border:1px solid var(--line); border-radius:10px; padding:10px 12px; white-space:pre-wrap; }
+    #log .ok { color:#4ade80; } #log .warn { color:#fbbf24; } #log .dim { color:#64748b; }
+    .tip { grid-column:1/-1; font-size:12.5px; color:var(--muted); border-left:3px solid var(--accent); padding:10px 14px; background:#f59e0b0d; border-radius:0 8px 8px 0; }
+    @media (max-width:900px){ .wrap { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Будівельні матеріали <span>· HLS</span></h1>
+      <div class="badge">Практична робота №8 · варіант 6</div>
+    </header>
+
+    <section class="card">
+      <div class="player">
+        <video id="video" controls playsinline poster=""></video>
+      </div>
+      <div class="meta">
+        <div>Маніфест: <b>playlist.m3u8</b></div>
+        <div>Сегменти: <b>.ts</b></div>
+        <div>Протокол: <b>HTTP Live Streaming</b></div>
+        <div>Джерело: <b>Go HTTP server :8080</b></div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div class="panel">
+        <h2>Стан плеєра</h2>
+        <div class="status"><span class="dot" id="dot"></span><span id="state">Очікування маніфесту…</span></div>
+        <div id="log"></div>
+      </div>
+    </aside>
+
+    <div class="tip">Відкрий DevTools → Network, щоб побачити послідовне довантаження <b>playlist.m3u8</b> та <b>segment_00N.ts</b>. Заголовки: <b>application/vnd.apple.mpegurl</b> для маніфесту, <b>video/MP2T</b> для сегментів.</div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const logEl = document.getElementById('log');
+    const stateEl = document.getElementById('state');
+    const dot = document.getElementById('dot');
+
+    function log(msg, cls = '') {
+      const t = new Date().toLocaleTimeString('uk-UA');
+      logEl.insertAdjacentHTML('beforeend', `<div class="${cls}">[${t}] ${msg}</div>`);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    const manifest = '/hls/playlist.m3u8';
+    if (window.Hls && Hls.isSupported()) {
+      const hls = new Hls({ enableWorker: true });
+      hls.loadSource(manifest);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, (_, d) => {
+        stateEl.textContent = 'Маніфест завантажено';
+        dot.classList.add('live');
+        log(`MANIFEST_PARSED: ${d.levels.length} level(s), target duration OK`, 'ok');
+      });
+      hls.on(Hls.Events.LEVEL_LOADED, (_, d) => log(`LEVEL_LOADED: ${d.details.fragments.length} segments`, 'dim'));
+      hls.on(Hls.Events.FRAG_LOADED, (_, d) => {
+        const url = d.frag.relurl || '';
+        log(`GET /hls/${url} → 200 OK`, 'ok');
+      });
+      hls.on(Hls.Events.ERROR, (_, d) => {
+        log(`ERROR: ${d.type} / ${d.details}`, 'warn');
+        if (d.fatal) { stateEl.textContent = 'Помилка відтворення'; dot.classList.remove('live'); }
+      });
+      video.addEventListener('playing', () => { stateEl.textContent = 'Відтворення HLS-потоку'; dot.classList.add('live'); });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = manifest;
+      log('Використано нативний HLS плеєр браузера', 'dim');
+    } else {
+      log('HLS не підтримується цим браузером', 'warn');
+    }
+  </script>
+</body>
+</html>
